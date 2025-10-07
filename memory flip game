@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Memory Flip Game</title>
+    <style>
+        body {
+            background-color: #1e3a8a; /* Dark blue background for contrast */
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        /* Title and Logo Section */
+        .title-section {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .logo {
+            font-size: 3em; /* Simple text-based logo using emoji */
+            margin-bottom: 10px;
+        }
+
+        .website-name {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #60a5fa; /* Light blue for contrast */
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+
+        /* Start Screen */
+        .start-screen {
+            text-align: center;
+        }
+
+        .start-button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 15px 30px;
+            font-size: 1.5em;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: background-color 0.3s;
+        }
+
+        .start-button:hover {
+            background-color: #2563eb;
+        }
+
+        /* Game Screen */
+        .game-screen {
+            display: none;
+            text-align: center;
+        }
+
+        .timer {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            color: #60a5fa;
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(4, 100px);
+            grid-gap: 10px;
+            justify-content: center;
+            margin-bottom: 20px;
+        }
+
+        .card {
+            width: 100px;
+            height: 100px;
+            background-color: #3b82f6; /* Blue card back */
+            border: 2px solid #60a5fa;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2em;
+            cursor: pointer;
+            transition: transform 0.3s;
+            transform-style: preserve-3d;
+        }
+
+        .card.flipped {
+            background-color: white;
+            color: #1e3a8a;
+            transform: rotateY(180deg);
+        }
+
+        .card.matched {
+            background-color: #10b981; /* Green for matched */
+            cursor: default;
+        }
+
+        /* Completion Message */
+        .completion {
+            display: none;
+            font-size: 1.5em;
+            color: #10b981;
+            margin-top: 20px;
+        }
+
+        .restart-button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1em;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .restart-button:hover {
+            background-color: #2563eb;
+        }
+    </style>
+</head>
+<body>
+    <!-- Start Screen -->
+    <div class="start-screen" id="startScreen">
+        <div class="title-section">
+            <div class="logo">🃏</div> <!-- Simple logo emoji -->
+            <div class="website-name">Memory Flip Game</div>
+        </div>
+        <p>Match the animal pairs! Click the start button to begin.</p>
+        <button class="start-button" onclick="startGame()">Start Game</button>
+    </div>
+
+    <!-- Game Screen -->
+    <div class="game-screen" id="gameScreen">
+        <div class="timer" id="timer">Time: 0s</div>
+        <div class="game-board" id="gameBoard"></div>
+        <div class="completion" id="completion">
+            Congratulations! You completed the game in <span id="finalTime"></span> seconds!
+            <br>
+            <button class="restart-button" onclick="restartGame()">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        // Game variables
+        let cards = [];
+        let flippedCards = [];
+        let matchedPairs = 0;
+        let timerInterval;
+        let startTime;
+        let gameStarted = false;
+
+        // Animal emojis for cards (8 pairs for 4x4 grid)
+        const animals = ['🐘', '🦁', '🐅', '🐒', '🦒', '🦓', '🐼', '🐨'];
+        const cardPairs = [...animals, ...animals]; // Duplicate for pairs
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function createCards() {
+            cards = shuffle(cardPairs);
+            const gameBoard = document.getElementById('gameBoard');
+            gameBoard.innerHTML = '';
+            cards.forEach((animal, index) => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.animal = animal;
+                card.dataset.index = index;
+                card.addEventListener('click', flipCard);
+                gameBoard.appendChild(card);
+            });
+        }
+
+        function flipCard(event) {
+            const card = event.currentTarget;
+            if (card.classList.contains('flipped') || card.classList.contains('matched') || flippedCards.length >= 2 || !gameStarted) {
+                return;
+            }
+
+            card.classList.add('flipped');
+            card.textContent = card.dataset.animal;
+            flippedCards.push(card);
+
+            if (flippedCards.length === 2) {
+                checkMatch();
+            }
+        }
+
+        function checkMatch() {
+            const [card1, card2] = flippedCards;
+            if (card1.dataset.animal === card2.dataset.animal) {
+                card1.classList.add('matched');
+                card2.classList.add('matched');
+                matchedPairs++;
+                if (matchedPairs === animals.length) {
+                    endGame();
+                }
+            } else {
+                setTimeout(() => {
+                    card1.classList.remove('flipped');
+                    card2.classList.remove('flipped');
+                    card1.textContent = '';
+                    card2.textContent = '';
+                }, 1000);
+            }
+            flippedCards = [];
+        }
+
+        function startTimer() {
+            startTime = Date.now();
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            document.getElementById('timer').textContent = Time: ${elapsed}s;
+        }
+
+        function endGame() {
+            clearInterval(timerInterval);
+            gameStarted = false;
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            document.getElementById('finalTime').textContent = elapsed;
+            document.getElementById('completion').style.display = 'block';
+        }
+
+        function startGame() {
+            document.getElementById('startScreen').style.display = 'none';
+            document.getElementById('gameScreen').style.display = 'block';
+            createCards(); // Shuffle and create new cards every time
+            matchedPairs = 0;
+            flippedCards = [];
+            gameStarted = true;
+            startTimer();
+        }
+
+        function restartGame() {
+            document.getElementById('gameScreen').style.display = 'none';
+            document.getElementById('completion').style.display = 'none';
+            document.getElementById('startScreen').style.display = 'flex';
+            clearInterval(timerInterval);
+        }
+    </script>
+</body>
+</html>
